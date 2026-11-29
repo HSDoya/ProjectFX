@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 723a06678eeea3846afe383957f4b6cc
+guid: 6d78fddb1fb8bf44eaf166d0875a01c7
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -6516989109813303857
-    second: Hay_house_wall_b_0
+      213: 365734994428655827
+    second: Background_black_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -51,7 +51,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 1024
+  spritePixelsToUnits: 100
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Hay_house_wall_b_0
+      name: Background_black_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 1024
-        height: 1024
+        width: 512
+        height: 512
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: fc52d70eee00f85a0800000000000000
-      internalID: -6516989109813303857
+      spriteID: 3d879d82a0a531500800000000000000
+      internalID: 365734994428655827
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Hay_house_wall_b_0: -6516989109813303857
+      Background_black_0: 365734994428655827
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

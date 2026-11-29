@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: f805e704a22a8e045a99b4078811381b
+guid: 4ee8c216cc033994cb0ccaad0a07d578
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2840404576605161046
-    second: Background_black_b_0
+      213: 3092049326497813685
+    second: Hayhouse_floor_b2_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -51,7 +51,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 1024
+  spritePixelsToUnits: 100
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Background_black_b_0
+      name: Hayhouse_floor_b2_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 1024
-        height: 1024
+        width: 512
+        height: 512
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 656c1fec9e42b6720800000000000000
-      internalID: 2840404576605161046
+      spriteID: 5b453e5ea7a29ea20800000000000000
+      internalID: 3092049326497813685
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Background_black_b_0: 2840404576605161046
+      Hayhouse_floor_b2_0: 3092049326497813685
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
