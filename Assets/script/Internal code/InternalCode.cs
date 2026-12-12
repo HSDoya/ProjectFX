@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using System.Collections.Generic;
 
 /// <summary>
-/// 스타듀밸리 스타일의 건물 출입(씬 워프) + 실내 그리드 가구 배치 통합 매니저
+/// 스타듀밸리 스타일의 건물 출입(씬 워프) + 실내 타일맵 통행 제한(바닥/벽) + 그리드 가구 배치 통합 매니저
 /// </summary>
 public class InternalCode : MonoBehaviour
 {
@@ -14,17 +14,20 @@ public class InternalCode : MonoBehaviour
     // 씬 전환 시 다음 씬에서 플레이어가 등장할 출입구 ID ([B7] 단일 소유)
     private static string pendingSpawnID = "";
 
-    [Header("1.List of entry/exit points (warps) in the current scene")]
+    [Header("1. List of entry/exit points (warps) in the current scene")]
     [Tooltip("이 씬에 존재하는 모든 문/출구 및 도착 지점을 등록합니다.")]
     public List<WarpPoint> warpPoints = new List<WarpPoint>();
 
-    [Header("2.Tilemap for interior furniture layout ([B1] layer separated)")]
-    [Tooltip("가구 배치가 가능한 실내 바닥 타일맵 (야외 씬에서는 비워두세요)")]
-    public Tilemap floorTilemap;
-    [Tooltip("벽, 카운터, 현관 앞 등 가구 배치가 금지되는 타일맵")]
-    public Tilemap blockedTilemap;
+    [Header("2. Walkable & Blocked Tilemaps")]
+    [Tooltip("통과 및 가구 배치가 허용되는 실내 바닥 타일맵 목록 (예: Floor, Rug)")]
+    public List<Tilemap> walkableTilemaps = new List<Tilemap>();
+    [Tooltip("통과 및 가구 배치가 금지되는 벽/장애물 타일맵 목록 (예: Wall, Counter)")]
+    public List<Tilemap> blockedTilemaps = new List<Tilemap>();
 
-    [Header("3.Style Placement Rules")]
+    [Tooltip("체크 시 시작할 때 blockedTilemaps에 TilemapCollider2D를 자동으로 활성화해 플레이어 벽 통과를 차단합니다.")]
+    public bool autoEnableWallColliders = true;
+
+    [Header("3. Style Placement Rules")]
     public Transform playerTransform;
     [Tooltip("플레이어로부터 가구를 설치/회수할 수 있는 최대 거리")]
     public float interactRange = 2.2f;
@@ -33,7 +36,7 @@ public class InternalCode : MonoBehaviour
     [Tooltip("출입구(워프) 주변 몇 칸 이내에는 가구 설치를 금지할지 설정 (갇힘 방지)")]
     public float doorSafeRadius = 1.2f;
 
-    [Header("4.Placement Preview (Ghost) Settings")]
+    [Header("4. Placement Preview (Ghost) Settings")]
     public SpriteRenderer previewRenderer;
     public Color validColor = new Color(0.2f, 1f, 0.2f, 0.55f);
     public Color invalidColor = new Color(1f, 0.2f, 0.2f, 0.55f);
@@ -76,11 +79,10 @@ public class InternalCode : MonoBehaviour
 
     private void Awake()
     {
-        // 씬마다 각자의 타일맵과 워프 포인트를 가지므로 현재 씬 매니저로 갱신 ([T5] 방어)
         if (instance != null && instance != this)
         {
             Destroy(gameObject);
-            return;
+            return; // [T5] 중복 인스턴스 방어
         }
         instance = this;
     }
@@ -98,6 +100,12 @@ public class InternalCode : MonoBehaviour
         if (previewRenderer != null)
             previewRenderer.gameObject.SetActive(false);
 
+        // 벽 타일맵 물리 콜라이더 자동 보장
+        if (autoEnableWallColliders)
+        {
+            SetupWallColliders();
+        }
+
         // 다른 씬에서 문을 통해 넘어왔다면 해당 도착 지점으로 플레이어 즉시 배치
         ApplyPendingSpawnPosition();
     }
@@ -109,14 +117,112 @@ public class InternalCode : MonoBehaviour
         // 1. 건물 출입구(워프) 감지 및 이동 처리
         HandleWarpPoints();
 
-        // 2. 실내 바닥 타일맵이 연결된 경우에만 하우징(설치/회수) 모드 동작
-        if (floorTilemap != null)
+        // 2. 통과 가능한 바닥 타일맵이 연결된 경우에만 실내 하우징(설치/회수) 모드 동작
+        if (HasValidWalkableTilemap())
         {
             HandleInteriorHousing();
         }
     }
 
-    // [파트 A] 출입구(워프) 시스템
+    // =========================================================================
+    // [파트 A] 통과 가능/불가(벽) 타일맵 검증 및 벽 콜라이더 설정
+    // =========================================================================
+
+    private void SetupWallColliders()
+    {
+        if (blockedTilemaps == null) return;
+
+        for (int i = blockedTilemaps.Count - 1; i >= 0; i--)
+        {
+            Tilemap wallMap = blockedTilemaps[i];
+            if (!wallMap)
+            {
+                blockedTilemaps.RemoveAt(i);
+                continue;
+            }
+
+            TilemapCollider2D tileCol = wallMap.GetComponent<TilemapCollider2D>();
+            if (tileCol == null)
+            {
+                tileCol = wallMap.gameObject.AddComponent<TilemapCollider2D>();
+            }
+            tileCol.enabled = true;
+            tileCol.isTrigger = false;
+        }
+    }
+
+    private bool HasValidWalkableTilemap()
+    {
+        if (walkableTilemaps == null || walkableTilemaps.Count == 0) return false;
+        for (int i = walkableTilemaps.Count - 1; i >= 0; i--)
+        {
+            if (!walkableTilemaps[i])
+            {
+                walkableTilemaps.RemoveAt(i);
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private Tilemap GetPrimaryFloorTilemap()
+    {
+        if (walkableTilemaps == null) return null;
+        for (int i = walkableTilemaps.Count - 1; i >= 0; i--)
+        {
+            if (!walkableTilemaps[i])
+            {
+                walkableTilemaps.RemoveAt(i);
+                continue;
+            }
+            return walkableTilemaps[i];
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 월드 좌표가 통과 가능한 바닥 타일 위인지, 벽(blockedTilemaps)에 막히지 않았는지 검사합니다.
+    /// (EnemyBaseAI의 CanMoveTo와 동일한 규격)
+    /// </summary>
+    public bool CanMoveTo(Vector2 worldPos)
+    {
+        // 1. 벽(통과 불가 타일맵) 체크 우선
+        if (blockedTilemaps != null)
+        {
+            for (int i = blockedTilemaps.Count - 1; i >= 0; i--)
+            {
+                Tilemap tilemap = blockedTilemaps[i];
+                if (!tilemap)
+                {
+                    blockedTilemaps.RemoveAt(i);
+                    continue;
+                }
+                if (tilemap.HasTile(tilemap.WorldToCell(worldPos))) return false;
+            }
+        }
+
+        // 2. 통과 가능 바닥 타일맵 체크
+        if (walkableTilemaps != null)
+        {
+            for (int i = walkableTilemaps.Count - 1; i >= 0; i--)
+            {
+                Tilemap tilemap = walkableTilemaps[i];
+                if (!tilemap)
+                {
+                    walkableTilemaps.RemoveAt(i);
+                    continue;
+                }
+                if (tilemap.HasTile(tilemap.WorldToCell(worldPos))) return true;
+            }
+        }
+
+        return false;
+    }
+
+    // =========================================================================
+    // [파트 B] 출입구(워프) 시스템
+    // =========================================================================
 
     private void ApplyPendingSpawnPosition()
     {
@@ -162,10 +268,15 @@ public class InternalCode : MonoBehaviour
         SceneManager.LoadScene(sceneName);
     }
 
-    // [파트 B] 실내 그리드 가구 배치 및 회수 시스템
+    // =========================================================================
+    // [파트 C] 실내 그리드 가구 배치 및 회수 시스템
+    // =========================================================================
 
     private void HandleInteriorHousing()
     {
+        Tilemap refFloor = GetPrimaryFloorTilemap();
+        if (refFloor == null) return;
+
         if (mainCam == null) mainCam = Camera.main;
         if (mainCam == null || Mouse.current == null) return;
 
@@ -173,14 +284,13 @@ public class InternalCode : MonoBehaviour
         Vector3 mouseWorldPos = mainCam.ScreenToWorldPoint(mouseScreenPos);
         mouseWorldPos.z = 0f;
 
-        Vector3Int targetCell = floorTilemap.WorldToCell(mouseWorldPos);
-        Vector3 cellCenter = floorTilemap.GetCellCenterWorld(targetCell);
+        Vector3Int targetCell = refFloor.WorldToCell(mouseWorldPos);
+        Vector3 cellCenter = refFloor.GetCellCenterWorld(targetCell);
         cellCenter.z = 0f;
 
         // 배치 모드일 때: 회전(R키) + 고스트 미리보기 + 좌클릭 설치
         if (isPlacementMode && currentPrefab != null)
         {
-            // R키로 가구 90도 회전 (스타듀밸리 우클릭/R키 회전 감각)
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
             {
                 currentRotationStep = (currentRotationStep + 1) % 4;
@@ -246,26 +356,23 @@ public class InternalCode : MonoBehaviour
 
     public bool CanPlaceAt(Vector3Int cell, Vector2 worldPos)
     {
-        // 1. 실내 바닥 타일이 존재하는지 확인
-        if (floorTilemap == null || !floorTilemap.HasTile(cell)) return false;
+        // 1. 통과 가능한 실내 바닥 타일 위이고, 벽(blockedTilemaps) 타일이 아닌지 한 번에 검증
+        if (!CanMoveTo(worldPos)) return false;
 
-        // 2. 벽/배치 금지 타일맵에 걸리는지 확인
-        if (blockedTilemap != null && blockedTilemap.HasTile(cell)) return false;
-
-        // 3. 이미 다른 가구가 배치된 칸인지 확인
+        // 2. 이미 다른 가구가 배치된 칸인지 확인
         if (placedFurnitures.ContainsKey(cell)) return false;
 
-        // 4. 플레이어 상호작용 거리 이내인지 확인
+        // 3. 플레이어 상호작용 거리 이내인지 확인
         if (Vector2.Distance(playerTransform.position, worldPos) > interactRange) return false;
 
-        // 5. 출입구(현관 매트) 앞을 막아서 플레이어가 갇히지 않도록 안전 반경 보호
+        // 4. 출입구(현관 매트) 앞을 막아서 플레이어가 갇히지 않도록 안전 반경 보호
         foreach (var wp in warpPoints)
         {
             if (wp.pointTransform != null && Vector2.Distance(wp.pointTransform.position, worldPos) < doorSafeRadius)
                 return false;
         }
 
-        // 6. 플레이어 몸체나 다른 물리 충돌체와 겹치는지 확인
+        // 5. 플레이어 몸체나 다른 물리 충돌체와 겹치는지 확인
         Collider2D hit = Physics2D.OverlapBox(worldPos, new Vector2(0.7f, 0.7f), 0f, obstacleLayer);
         if (hit != null && !hit.isTrigger) return false;
 
@@ -304,7 +411,6 @@ public class InternalCode : MonoBehaviour
         return false;
     }
 
-    // 에디터 씬 뷰에서 출입구 위치와 반경을 시각적으로 확인하기 위한 기즈모
     private void OnDrawGizmos()
     {
         if (warpPoints == null) return;
