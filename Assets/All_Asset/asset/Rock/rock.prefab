@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7410446064709432466}
   - component: {fileID: 6976277824225895005}
   - component: {fileID: -3819983238845151334}
-  m_Layer: 0
+  m_Layer: 3
   m_Name: rock
   m_TagString: Interactable
   m_Icon: {fileID: 0}

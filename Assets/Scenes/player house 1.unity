@@ -27895,9 +27895,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1365982338}
-  - component: {fileID: 1365982337}
-  - component: {fileID: 1365982339}
-  - component: {fileID: 1365982340}
   - component: {fileID: 1365982341}
   - component: {fileID: 1365982342}
   m_Layer: 0
@@ -27907,34 +27904,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1365982337
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1365982336}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8ba7f2e1c8ad185419189f72bfe024ec, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  groundTilemap: {fileID: 1051139131}
-  waterTilemap: {fileID: 1214443929}
-  groundTile: {fileID: 11400000, guid: c437fd64f53e64948b4f385bbbe300fd, type: 2}
-  waterTile: {fileID: 11400000, guid: 5852acbd5ab103d42aa9dd197f1ccbe9, type: 2}
-  chunkSize: 200
-  noiseScale: 0.1
-  waterThreshold: 0.519
-  startIslandRadius: 12
-  unlockedIslandRadius: 4
-  shapeWobbleAmount: 6
-  islandEdgePenalty: 2
-  player: {fileID: 6234071091465051156}
-  objectSpawner: {fileID: 1365982339}
-  useRandomSeed: 1
-  seed: 0
-  ignoreSavedWorldSettings: 0
 --- !u!4 &1365982338
 Transform:
   m_ObjectHideFlags: 0
@@ -27950,59 +27919,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1365982339
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1365982336}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9d35c94003852fa41aa63b989d225fc9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  groundTilemap: {fileID: 1051139131}
-  waterTilemap: {fileID: 1214443929}
-  spawnCheckRadius: 1
-  minDistanceBetweenObjects: 2
-  obstacleLayer:
-    serializedVersion: 2
-    m_Bits: 0
-  maxPositionSearchTries: 1
-  resourceRules:
-  - ruleName: tree
-    prefabs:
-    - {fileID: 633869742299772239, guid: 2f2710baf83968b4995c952596d2cc47, type: 3}
-    spawnCount: 15
-  - ruleName: tree2
-    prefabs:
-    - {fileID: 8947777375043445381, guid: 360abb19e4bd6b64ebf61f34b16c6c86, type: 3}
-    spawnCount: 15
-  - ruleName: Rock1
-    prefabs:
-    - {fileID: 5808118218866733295, guid: 3cbf46e1d06436748a82e031102fcfd6, type: 3}
-    spawnCount: 15
-  - ruleName: Rock2
-    prefabs:
-    - {fileID: 3608330660068463224, guid: c484f4cca39a0b249ad8592f7749551e, type: 3}
-    spawnCount: 15
---- !u!114 &1365982340
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1365982336}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: db57b6b5d880a474184299e9233ff79d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  mapGenerator: {fileID: 1365982337}
-  unlockSignPrefab: {fileID: 6791045825572003945, guid: e1d59d45618f15140bf54bed985d0e85, type: 3}
-  baseUnlockCost: 261
-  maxGridRadius: 2
 --- !u!114 &1365982341
 MonoBehaviour:
   m_ObjectHideFlags: 0

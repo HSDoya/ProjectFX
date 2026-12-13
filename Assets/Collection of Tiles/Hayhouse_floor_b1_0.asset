@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 13312, guid: 0000000000000000e000000000000000, type: 0}
   m_Name: Hayhouse_floor_b1_0
   m_EditorClassIdentifier: 
-  m_Sprite: {fileID: -2805500536392531639, guid: 3e8d09cd1cd3ef748a6316da65943239, type: 3}
+  m_Sprite: {fileID: 3092049326497813685, guid: 4ee8c216cc033994cb0ccaad0a07d578, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
     e00: 1
