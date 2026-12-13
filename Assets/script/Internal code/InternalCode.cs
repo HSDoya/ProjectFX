@@ -18,7 +18,7 @@ public class InternalCode : MonoBehaviour
     [Tooltip("이 씬에 존재하는 모든 문/출구 및 도착 지점을 등록합니다.")]
     public List<WarpPoint> warpPoints = new List<WarpPoint>();
 
-    [Header("2. Walkable & Blocked Tilemaps")]
+    [Header("2. Walkable & Blocked Tilemaps ([B1] 레이어 분리 및 통행 판정)")]
     [Tooltip("통과 및 가구 배치가 허용되는 실내 바닥 타일맵 목록 (예: Floor, Rug)")]
     public List<Tilemap> walkableTilemaps = new List<Tilemap>();
     [Tooltip("통과 및 가구 배치가 금지되는 벽/장애물 타일맵 목록 (예: Wall, Counter)")]
@@ -81,8 +81,10 @@ public class InternalCode : MonoBehaviour
     {
         if (instance != null && instance != this)
         {
-            Destroy(gameObject);
-            return; // [T5] 중복 인스턴스 방어
+            // 게임오브젝트 전체(집/자식 계층)가 날아가는 것을 막기 위해 중복 컴포넌트(this)만 제거
+            Debug.LogWarning($"[InternalCode] 중복 인스턴스가 감지되어 '{gameObject.name}'의 InternalCode 컴포넌트만 제거했습니다. (기존 활성 인스턴스: '{instance.gameObject.name}')");
+            Destroy(this);
+            return; // [T5] 중복 인스턴스 초기화 방어
         }
         instance = this;
     }
@@ -183,7 +185,6 @@ public class InternalCode : MonoBehaviour
 
     /// <summary>
     /// 월드 좌표가 통과 가능한 바닥 타일 위인지, 벽(blockedTilemaps)에 막히지 않았는지 검사합니다.
-    /// (EnemyBaseAI의 CanMoveTo와 동일한 규격)
     /// </summary>
     public bool CanMoveTo(Vector2 worldPos)
     {
