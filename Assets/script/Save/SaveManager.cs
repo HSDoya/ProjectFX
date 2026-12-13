@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public static class SaveManager
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     private const string FilePrefix = "save_";
     private const string FileExt = ".json";
@@ -192,16 +192,64 @@ public static class SaveManager
         return true;
     }
 
-    private static void CaptureWorld(WorldGenSave world)
+    /// <summary>
+    /// 마지막으로 본 세계의 시드·생성 설정. 월드 씬을 떠나도 남는다.
+    ///
+    /// JSON 문자열로 쥐는 이유: 객체를 참조로 들면 나중에 그 객체가 바뀔 때 같이 바뀐다.
+    /// </summary>
+    private static string lastKnownWorldJson;
+
+    /// <summary>
+    /// 세계를 만든 직후의 시드·설정을 기억해 둔다. MapUnlockManager가 InitMap 뒤에 호출한다.
+    ///
+    /// 집 안처럼 MapGenerator가 없는 씬에서 저장할 때 쓸 사본이다. 이게 없고 이전 세이브도
+    /// 없으면 시드 없는 세이브가 만들어지고, 불러올 때 PeekWorld가 거부해서 무작위 시드로
+    /// "다른 세계"가 열린다.
+    /// </summary>
+    public static void RememberWorld(MapGenerator mapGen, MapUnlockManager unlock, ObjectSpawner spawner)
+    {
+        if (mapGen == null) return;
+
+        var world = new WorldGenSave();
+        mapGen.CaptureSettings(world);
+        if (spawner != null) spawner.CaptureSettings(world);
+        if (unlock != null) unlock.CaptureSettings(world);
+
+        lastKnownWorldJson = JsonUtility.ToJson(world);
+    }
+
+    /// <summary>
+    /// 지금 씬의 세계 정보를 모은다.
+    ///
+    /// 월드 씬이 아니면 MapGenerator가 없다. 그때는 RememberWorld가 찍어둔 사본을 쓴다.
+    /// 사본조차 없으면 빈 값을 돌려준다 — CarryOverMissing이 이전 세이브로 메우고,
+    /// 그것도 없으면 Save가 저장을 거부한다.
+    /// </summary>
+    private static WorldGenSave CaptureWorld()
     {
         var mapGen = UnityEngine.Object.FindFirstObjectByType<MapGenerator>();
-        if (mapGen != null) mapGen.CaptureSettings(world);
+
+        if (mapGen == null)
+        {
+            if (string.IsNullOrEmpty(lastKnownWorldJson)) return new WorldGenSave();
+
+            return JsonUtility.FromJson<WorldGenSave>(lastKnownWorldJson);
+        }
+
+        var world = new WorldGenSave();
+        mapGen.CaptureSettings(world);
 
         var spawner = FindSpawner(mapGen);
         if (spawner != null) spawner.CaptureSettings(world);
 
         var unlock = UnityEngine.Object.FindFirstObjectByType<MapUnlockManager>();
         if (unlock != null) unlock.CaptureSettings(world);
+
+        // 월드 씬에서 저장할 때도 사본을 갱신해 둔다. RememberWorld를 거치지 않는 경로가
+        // 생기더라도 값이 최신으로 유지된다.
+        lastKnownWorldJson = JsonUtility.ToJson(world);
+
+        return world;
     }
 
     private static ObjectSpawner FindSpawner(MapGenerator mapGen)
@@ -220,7 +268,7 @@ public static class SaveManager
     /// </summary>
     private static void MigrateIfNeeded(SaveData data)
     {
-        if (data == null || data.version >= 3) return;
+        if (data == null || data.version >= CurrentVersion) return;
 
         if (data.world == null) data.world = new WorldGenSave();
 
@@ -247,6 +295,23 @@ public static class SaveManager
         try
         {
             SaveData data = Capture(slot);
+
+            // 세계를 모르는 채로 저장하면, 불러올 때 PeekWorld가 거부해서 무작위 시드로
+            // 전혀 다른 세계가 열린다. 조용히 틀린 세계를 적는 것보다 거부가 낫다.
+            //
+            // 여기서 보는 이유: Capture 안의 CarryOverMissing이 이전 세이브에서 세계를
+            // 이어받을 수 있으므로, 그게 끝난 뒤의 최종 값을 봐야 한다.
+            //
+            // 정상 플레이에서는 걸리지 않는다. 월드 씬이면 MapGenerator가 값을 채우고,
+            // 집 안이면 RememberWorld의 사본이나 이전 세이브가 채운다. 에디터에서 집 씬을
+            // 직접 Play하고 이전 세이브도 없을 때만 걸린다.
+            if (data.world == null || !data.world.hasSeed)
+            {
+                GameLog.LogWarning($"[Save] 세계 정보를 알 수 없어 저장하지 않았습니다 (슬롯 {slot}). " +
+                                   "농장 씬을 한 번 거친 뒤 저장하세요.");
+                return false;
+            }
+
             string json = JsonUtility.ToJson(data, prettyPrint: true);
             string path = PathFor(slot);
 
@@ -361,8 +426,18 @@ public static class SaveManager
         data.inventory.equipment = CaptureEquipment();
 
         CaptureProgress(data.progress);
-        CaptureWorld(data.world);
-        CarryOverMissing(data, slot);
+        data.world = CaptureWorld();
+
+        // 이전 세이브는 한 번만 읽는다. 설치물 병합과 "이 씬에 없는 정보 이어받기"가 둘 다 쓴다.
+        SaveData previous = ReadFile(slot);
+        if (previous != null) MigrateIfNeeded(previous);
+
+        PlacedSave[] previousPlaced = (previous != null && previous.progress != null)
+            ? previous.progress.placed
+            : null;
+        data.progress.placed = PlacedObjects.Merge(previousPlaced, PlacedObjects.Capture());
+
+        CarryOverMissing(data, previous);
 
         return data;
     }
@@ -377,20 +452,20 @@ public static class SaveManager
     /// "비어 있으면 가져온다"가 아니라 "관리자가 이 씬에 없으면 가져온다"로 판단한다.
     /// 스킬을 하나도 안 찍은 상태를 빈 값과 구별할 수 없기 때문이다.
     /// </summary>
-    private static void CarryOverMissing(SaveData data, int slot)
+    private static void CarryOverMissing(SaveData data, SaveData old)
     {
         bool noMapGen = UnityEngine.Object.FindFirstObjectByType<MapGenerator>() == null;
         bool noUnlock = UnityEngine.Object.FindFirstObjectByType<MapUnlockManager>() == null;
         bool noTree = UnityEngine.Object.FindFirstObjectByType<SkillTreeManager>() == null;
 
         if (!noMapGen && !noUnlock && !noTree) return;
-
-        SaveData old = ReadFile(slot);
         if (old == null) return;
 
-        MigrateIfNeeded(old);
-
-        if (noMapGen && old.world != null && old.world.hasSeed)
+        // !data.world.hasSeed 를 함께 보는 이유: RememberWorld의 사본이 이미 채워 뒀다면
+        // 그쪽이 "지금 실제로 열려 있는 세계"다. 이전 세이브는 그보다 약한 근거다.
+        // (슬롯 0에 A 세계, 지금 플레이 중인 건 슬롯 1의 B 세계인데 집에서 슬롯 0에
+        //  저장하면, 이 검사가 없을 때 B가 A로 덮여 세이브와 화면이 어긋난다.)
+        if (noMapGen && !data.world.hasSeed && old.world != null && old.world.hasSeed)
             data.world = old.world;
 
         if (old.progress != null)
@@ -406,6 +481,8 @@ public static class SaveManager
     {
         var tree = UnityEngine.Object.FindFirstObjectByType<SkillTreeManager>();
         if (tree != null) progress.unlockedSkillIDs = tree.CaptureUnlocked();
+
+        progress.aboardBoat = BoatController.Riding != null;
 
         // 시드는 버전 3에서 WorldGenSave로 옮겼다. 여기서는 쓰지 않는다.
 
@@ -576,6 +653,48 @@ public static class SaveManager
         // progress가 비어도(버전 1 세이브) 지형을 다시 만들어야 하면 호출해야 한다.
         var unlock = UnityEngine.Object.FindFirstObjectByType<MapUnlockManager>();
         if (unlock != null) unlock.LoadChunks(progress == null ? null : progress.chunks, rebuildWorld);
+
+        // 설치물은 구역 개방 뒤에 둔다. 지형을 다시 만드는 경우 그 과정이 끝난 땅 위에
+        // 올라가야 한다.
+        PlacedObjects.Apply(progress == null ? null : progress.placed);
+
+        if (progress != null && progress.aboardBoat) ReboardBoat();
+    }
+
+    /// <summary>
+    /// 저장할 때 타고 있던 보트에 다시 태운다.
+    ///
+    /// 보트는 방금 PlacedObjects.Apply가 만들었다. 타고 있는 동안 플레이어 위치는 보트
+    /// 위치와 같으므로, 복원된 플레이어 위치에서 가장 가까운 보트가 그 보트다.
+    ///
+    /// 이걸 하지 않으면 바다 한가운데서 저장한 플레이어가 물 위에 선 채로 갇힌다.
+    /// </summary>
+    private static void ReboardBoat()
+    {
+        var player = FindPlayer();
+        if (player == null) return;
+
+        BoatController nearest = null;
+        float best = float.MaxValue;
+
+        foreach (var boat in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+        {
+            if (boat == null) continue;
+
+            float d = ((Vector2)(boat.transform.position - player.transform.position)).sqrMagnitude;
+            if (d >= best) continue;
+
+            best = d;
+            nearest = boat;
+        }
+
+        if (nearest == null)
+        {
+            GameLog.LogWarning("[Save] 타고 있던 보트를 찾지 못했습니다. 걸어서 시작합니다.");
+            return;
+        }
+
+        nearest.Mount(player);
     }
 
     private static PlayerMove FindPlayer()

@@ -13,7 +13,8 @@ public enum CellPlacement
     Water,        // 물
     Farm,         // 밭
     Occupied,     // 다른 오브젝트가 점유
-    LockedChunk   // 해금되지 않은 청크
+    LockedChunk,  // 해금되지 않은 청크
+    NoWater       // 물이 필요한데 물이 아님 (보트)
 }
 
 public class PlacementValidator : MonoBehaviour
@@ -54,7 +55,9 @@ public class PlacementValidator : MonoBehaviour
     /// 마우스 월드 좌표를 격자에 맞춘 뒤, 그 자리에 size 칸만큼 설치 가능한지 칸별로 검사한다.
     /// </summary>
     /// <param name="origin">판정 주체(플레이어) 위치 - 사거리 검사 기준</param>
-    public Result Validate(Vector2 worldPos, Vector2Int size, Vector2 footprint, Vector2 origin, float range)
+    /// <param name="requiresWater">보트처럼 물 위에만 놓을 수 있는 것. 땅/물 검사가 뒤집힌다.</param>
+    public Result Validate(Vector2 worldPos, Vector2Int size, Vector2 footprint, Vector2 origin, float range,
+                           bool requiresWater = false)
     {
         var result = new Result
         {
@@ -97,7 +100,7 @@ public class PlacementValidator : MonoBehaviour
             for (int x = 0; x < size.x; x++)
             {
                 Vector3Int cell = new Vector3Int(minCell.x + x, minCell.y + y, 0);
-                CellPlacement status = CheckCell(cell);
+                CellPlacement status = CheckCell(cell, requiresWater);
                 result.cells[y * size.x + x] = status;
                 if (status != CellPlacement.Ok)
                 {
@@ -119,7 +122,7 @@ public class PlacementValidator : MonoBehaviour
         return result;
     }
 
-    private CellPlacement CheckCell(Vector3Int cell)
+    private CellPlacement CheckCell(Vector3Int cell, bool requiresWater)
     {
         // 해금되지 않은 청크 - 아직 열지 않은 땅에는 설치할 수 없다.
         if (mapUnlockManager != null)
@@ -128,6 +131,14 @@ public class PlacementValidator : MonoBehaviour
             var mapGen = mapUnlockManager.mapGenerator;
             if (mapGen != null && !mapUnlockManager.IsUnlocked(mapGen.WorldToChunk(cellWorld)))
                 return CellPlacement.LockedChunk;
+        }
+
+        // 물에 띄우는 것은 규칙이 반대다. 땅이 없어야 하고 물이 있어야 한다.
+        if (requiresWater)
+        {
+            if (groundTilemap.HasTile(cell)) return CellPlacement.NoWater;
+            if (waterTilemap == null || !waterTilemap.HasTile(cell)) return CellPlacement.NoWater;
+            return CellPlacement.Ok;
         }
 
         // 땅이 있는지 - 예전엔 이 검사가 없어서 맵 경계 밖 허공에도 설치할 수 있었다.
@@ -158,6 +169,7 @@ public class PlacementValidator : MonoBehaviour
     {
         switch (status)
         {
+            case CellPlacement.NoWater: return "물 위에만 놓을 수 있습니다.";
             case CellPlacement.NoGround: return "땅이 없는 곳에는 설치할 수 없습니다.";
             case CellPlacement.Water: return "물 위에는 설치할 수 없습니다.";
             case CellPlacement.Farm: return "밭 위에는 설치할 수 없습니다.";

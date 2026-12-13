@@ -276,7 +276,7 @@ public class PlayerMove : MonoBehaviour
         // 창이 열려 있으면 월드 클릭을 막는다. 예전엔 인벤토리를 열어둔 채 클릭해도
         // 그대로 공격/설치가 나갔다 (UI를 뚫고 지나갔다).
         bool menuOpen = menuWindow != null && menuWindow.IsOpen;
-        if (Mouse.current.leftButton.wasPressedThisFrame && !menuOpen && !event_time && !isDodging && !isDead)
+        if (Mouse.current.leftButton.wasPressedThisFrame && !menuOpen && !event_time && !isDodging && !isDead && !isRiding)
         {
             OnMouseClick();
         }
@@ -320,13 +320,22 @@ public class PlayerMove : MonoBehaviour
         {
             menuWindow.NextTab();
         }
+
+        // M으로 지도 탭을 바로 연다. 지도는 제너레이터가 끝에 붙여서 6번째 탭이라,
+        // I로 연 뒤 Tab을 다섯 번 누르게 둘 수는 없다. 한 번 더 누르면 닫힌다.
+        if (Keyboard.current.mKey.wasPressedThisFrame && menuWindow != null)
+        {
+            menuWindow.ToggleTab("Map");
+        }
     }
 
     private void LateUpdate()
     {
         if (isDodging) return; // [회피 시스템 추가] 회피 중에는 애니메이션 속도나 방향 전환 고정
 
-        anim.SetFloat("Speed", inputVec.magnitude);
+        // 보트에 타고 있으면 걷는 모션을 내지 않는다. 조작은 보트가 가져가지만
+        // inputVec에는 입력이 그대로 들어오므로, 흘려보내면 제자리걸음만 한다.
+        anim.SetFloat("Speed", isRiding ? 0f : inputVec.magnitude);
 
         // 시점은 이동 방향이 아니라 마우스 포인터 기준 (제자리에서도 마우스를 보고 즉시 돌아본다)
         Vector3 mouseWorldPos = MouseWorldPoint();
@@ -391,7 +400,9 @@ public class PlayerMove : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (isDodging || isKnockedBack || isDead) return; // 회피/넉백/사망(리스폰 대기) 중에는 이동 로직을 건너뜀
+        // 탑승 중에는 보트가 위치를 직접 옮긴다. SetRiding이 rigid.simulated를 꺼두기 때문에
+        // 여기서 속도를 써도 반영되지 않고, 꺼진 바디에 매 프레임 쓰기만 하게 된다.
+        if (isDodging || isKnockedBack || isDead || isRiding) return; // 회피/넉백/사망/탑승 중에는 이동 로직을 건너뜀
 
         if (!event_time)
         {
@@ -451,6 +462,11 @@ public class PlayerMove : MonoBehaviour
     private void OnMouseClick()
     {
         Vector3 mouseWorldPos = MouseWorldPoint();
+
+        // 보트 클릭 = 탑승. 장비 분기보다 먼저 본다.
+        // 뒤에 두면 무기를 든 채로 보트를 클릭했을 때 헛스윙만 나가고(보트는 IDamageable이 아니다)
+        // 보트 아이템을 든 채로는 이미 떠 있는 보트 위에 또 놓으려다 실패한다.
+        if (TryBoardBoatAt(mouseWorldPos)) return;
 
         ItemData equipped = playerQuickSlot != null ? playerQuickSlot.currentEquippedItemData : null;
 
@@ -683,6 +699,70 @@ public class PlayerMove : MonoBehaviour
         lastMaxStamina = MaxStamina;
     }
 
+    // ───────────────────────── 탑승 (보트) ─────────────────────────
+
+    private bool isRiding;
+
+    public bool IsRiding => isRiding;
+
+    /// <summary>
+    /// 마우스가 가리킨 보트에 올라탄다. 클릭을 소모했으면 true.
+    ///
+    /// 사거리는 보트가 소유한다(<see cref="BoatController.boardRange"/>).
+    /// 여기에 따로 적어두면 설치 사거리와 어긋나 "놓을 수는 있는데 탈 수는 없는" 자리가 생긴다.
+    /// </summary>
+    private bool TryBoardBoatAt(Vector3 mouseWorldPos)
+    {
+        if (BoatController.Riding != null) return false;   // 이미 타고 있다
+
+        BoatController clicked = null;
+        float dist = 0f;
+
+        foreach (var hit in Physics2D.OverlapPointAll(mouseWorldPos))
+        {
+            if (hit == null) continue;
+            var boat = hit.GetComponentInParent<BoatController>();
+            if (boat == null) continue;
+
+            float d = Vector2.Distance(transform.position, boat.transform.position);
+            if (clicked != null && d >= dist) continue;    // 겹쳐 있으면 가까운 쪽
+            clicked = boat;
+            dist = d;
+        }
+
+        if (clicked == null) return false;
+
+        // 멀어도 클릭은 삼킨다. 탑승하려던 클릭이 공격으로 새어 나가면
+        // 왜 안 타지는지 알 수 없는 채로 스태미너만 빠진다.
+        if (dist > clicked.boardRange)
+        {
+            GameLog.Log("[보트] 너무 멉니다. 더 가까이 가세요.");
+            return true;
+        }
+
+        clicked.Mount(this);
+        return true;
+    }
+
+    /// <summary>
+    /// 탈것에 타거나 내릴 때 보트가 호출한다.
+    ///
+    /// 입력만 끊으면 안 된다. 물 타일 콜라이더가 솔리드라서 플레이어를 밀어내 보트에서
+    /// 빠져나가 버린다. 그래서 콜라이더와 물리까지 함께 끊는다.
+    /// </summary>
+    public void SetRiding(bool riding)
+    {
+        isRiding = riding;
+
+        if (rigid != null)
+        {
+            rigid.linearVelocity = Vector2.zero;
+            rigid.simulated = !riding;
+        }
+
+        if (col != null) col.enabled = !riding;
+    }
+
     private void EnsurePlacementValidator()
     {
         if (placementValidator != null) return;
@@ -729,7 +809,8 @@ public class PlayerMove : MonoBehaviour
         {
             Vector2Int cells = placementValidator.ToCellCount(footprint);
             var result = placementValidator.Validate(
-                GetMouseWorldPosition(), cells, footprint, transform.position, furniturePlacementRange);
+                GetMouseWorldPosition(), cells, footprint, transform.position, furniturePlacementRange,
+                RequiresWater(item));
             center = result.snappedCenter;
             return result;
         }
@@ -749,10 +830,26 @@ public class PlayerMove : MonoBehaviour
         return new Vector2(mouseWorldPos.x, mouseWorldPos.y);
     }
 
+    // 설치 규칙(크기/물 전용)은 프리팹의 PlaceableFurniture 하나가 소유한다.
+    // 미리보기와 실제 설치가 같은 출처를 읽어야 판정이 갈라지지 않는다.
+    private static PlaceableFurniture GetPlaceable(ItemData furniture)
+    {
+        if (furniture == null || furniture.placedPrefab == null) return null;
+        return furniture.placedPrefab.GetComponent<PlaceableFurniture>();
+    }
+
     private static Vector2 GetFootprintSize(ItemData furniture)
     {
-        var placeable = furniture.placedPrefab.GetComponent<PlaceableFurniture>();
+        var placeable = GetPlaceable(furniture);
         return placeable != null ? placeable.footprintSize : Vector2.one;
+    }
+
+    // 보트처럼 물 위에만 놓을 수 있는 물건인지. 이 값을 넘기지 않으면 보트도 일반 가구로 판정되어
+    // 바다가 "물 위에는 설치할 수 없습니다"로 거부된다.
+    private static bool RequiresWater(ItemData furniture)
+    {
+        var placeable = GetPlaceable(furniture);
+        return placeable != null && placeable.requiresWater;
     }
 
     // 설치하려는 구역이 비어 있는지 검사. 물 타일 위나 다른 오브젝트와 겹치는 자리에는 설치할 수 없다.

@@ -19,6 +19,7 @@ public class SaveData
     // 버전 1: 플레이어 / 스탯 / 인벤토리
     // 버전 2: + 진행도(스킬 해금, 지형 시드, 구역 개방)
     // 버전 3: + 월드 생성(시드가 world로 이동, 생성 설정, 생성기 버전)
+    // 버전 4: + 설치물(플레이어가 설치한 가구/건물, 건설 진행도)
     public int version = SaveManager.CurrentVersion;
 
     // 표시용. 세이브 슬롯 목록에 "언제 저장했는지"를 보여줄 때 쓴다. (ISO 8601, UTC)
@@ -99,6 +100,40 @@ public class ProgressSave
     public int mapSeed;
 
     public ChunkSave[] chunks = new ChunkSave[0];
+
+    // 플레이어가 설치한 가구/건물. 씬 이름을 함께 담으므로 여러 씬의 것이 섞여 있다.
+    public PlacedSave[] placed = new PlacedSave[0];
+
+    // 저장할 때 보트에 타고 있었는지. 보트 자체는 placed에 설치물로 담긴다.
+    // 이걸 저장하지 않으면 바다 한가운데서 저장한 뒤 불러왔을 때 물 위에 선 채로 갇힌다.
+    public bool aboardBoat;
+}
+
+/// <summary>
+/// 설치물 하나. 지형과 달리 시드로 되살릴 수 없으므로 놓인 사실 자체를 저장한다.
+///
+/// 격자 칸이 아니라 월드 좌표로 담는 이유: 야외 설치는 footprint 크기에 따라 칸 사이
+/// 중앙에 놓일 수 있어서(PlacementValidator.snappedCenter) 칸 좌표로는 자리를 복원할 수 없다.
+/// </summary>
+[Serializable]
+public class PlacedSave
+{
+    // 어느 씬에 놓였는지. 집에서 저장했을 때 농장 건물이 지워지지 않게 하는 열쇠다.
+    public string sceneName = string.Empty;
+
+    // 되살릴 때 ItemData.placedPrefab을 찾는 열쇠. 프리팹 참조는 저장할 수 없다.
+    public string itemID = string.Empty;
+
+    public float x;
+    public float y;
+
+    // ── 건설 현장(BuildingSite)이 붙어 있는 경우만 의미가 있다.
+    public bool hasSite;
+    public bool siteComplete;
+
+    // 투입된 재료. 순서가 아니라 itemID로 짝을 찾으므로 프리팹의 재료 순서가 바뀌어도 안전하다.
+    public string[] depositedIDs = new string[0];
+    public int[] depositedCounts = new int[0];
 }
 
 /// <summary>맵 구역 한 칸. state는 ChunkState를 int로 담은 것이다.</summary>

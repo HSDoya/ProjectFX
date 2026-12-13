@@ -198,6 +198,15 @@ public class BuildingSite : MonoBehaviour
         if (IsComplete) return;
         IsComplete = true;
 
+        ApplyCompletedLook();
+
+        GameLog.Log($"[{buildingName}] 완공되었습니다!");
+    }
+
+    // 완공 외형만 적용한다. 세이브를 불러올 때도 같은 처리가 필요한데, 그때는
+    // "완공되었습니다" 로그가 뜨면 방금 지은 것처럼 보이므로 로그와 분리했다.
+    private void ApplyCompletedLook()
+    {
         if (spriteRenderer != null)
         {
             if (completedSprite != null)
@@ -217,8 +226,70 @@ public class BuildingSite : MonoBehaviour
             // 다시 계산하지 않으면 플레이스홀더용으로 늘려둔 스케일이 실제 아트에 그대로 적용된다.
             ApplyFootprint();
         }
+    }
 
-        GameLog.Log($"[{buildingName}] 완공되었습니다!");
+    // ───────────────────────── 저장 / 불러오기 ─────────────────────────
+
+    /// <summary>투입된 재료를 itemID와 수량 두 배열로 내보낸다. 0개인 재료는 담지 않는다.</summary>
+    public void CaptureDeposits(out string[] itemIDs, out int[] counts)
+    {
+        var ids = new List<string>();
+        var amounts = new List<int>();
+
+        foreach (var req in requirements)
+        {
+            if (req == null || string.IsNullOrEmpty(req.itemID) || req.deposited <= 0) continue;
+
+            ids.Add(req.itemID);
+            amounts.Add(req.deposited);
+        }
+
+        itemIDs = ids.ToArray();
+        counts = amounts.ToArray();
+    }
+
+    /// <summary>
+    /// 저장된 투입량과 완공 여부를 되돌린다.
+    ///
+    /// 짝을 순서가 아니라 itemID로 찾는다. 프리팹의 재료 목록을 손보면 순서가 바뀌는데,
+    /// 순서로 맞추면 엉뚱한 재료에 수량이 들어간다.
+    ///
+    /// 완공이면 외형까지 바로 적용한다. 그러지 않으면 다 지은 건물이 반투명한
+    /// 건설 중 모습으로 남는다.
+    /// </summary>
+    public void RestoreState(string[] itemIDs, int[] counts, bool complete)
+    {
+        foreach (var req in requirements)
+            if (req != null) req.deposited = 0;
+
+        if (itemIDs != null && counts != null)
+        {
+            int n = Mathf.Min(itemIDs.Length, counts.Length);
+            for (int i = 0; i < n; i++)
+            {
+                Requirement req = FindRequirement(itemIDs[i]);
+                if (req == null) continue;
+
+                // 프리팹의 요구량이 줄었을 수도 있다. 넘치는 값을 그대로 넣으면 영구 초과 상태가 된다.
+                req.deposited = Mathf.Clamp(counts[i], 0, req.amount);
+            }
+        }
+
+        if (!complete) return;
+
+        IsComplete = true;
+        ApplyCompletedLook();
+    }
+
+    private Requirement FindRequirement(string itemID)
+    {
+        if (string.IsNullOrEmpty(itemID)) return null;
+
+        string key = itemID.Trim();
+        foreach (var req in requirements)
+            if (req != null && req.itemID != null && req.itemID.Trim() == key) return req;
+
+        return null;
     }
 
     private void ApplyConstructionLook()
@@ -262,28 +333,10 @@ public class BuildingSite : MonoBehaviour
     // ───────────────────────── 플레이스홀더 외형 ─────────────────────────
 
     // 실제 아트가 없는 동안 쓸 임시 스프라이트. 건설 중이면 테두리만, 완공이면 꽉 채운 모양.
+    // 보트 등 다른 플레이스홀더와 같은 모양을 쓰도록 PlaceholderSprite로 옮겼다.
+    // 1 유닛 = 32픽셀. 스프라이트 크기는 ApplyFootprint가 스케일로 맞춘다.
     private Sprite BuildPlaceholder(Color color, bool outlineOnly)
-    {
-        const int size = 32;
-        const int border = 3;
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.filterMode = FilterMode.Point;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                bool isBorder = x < border || x >= size - border || y < border || y >= size - border;
-                Color c = color;
-                if (outlineOnly && !isBorder) c.a = 0.25f;
-                tex.SetPixel(x, y, c);
-            }
-        }
-        tex.Apply();
-
-        // 1 유닛 = 32픽셀. 스프라이트 크기는 아래에서 footprint에 맞춰 늘린다.
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
-    }
+        => PlaceholderSprite.Make(color, outlineOnly);
 
     // 설치하는 쪽에서 footprint를 알려주면 외형과 콜라이더를 그 크기에 맞춘다.
     public void FitTo(Vector2 footprint)

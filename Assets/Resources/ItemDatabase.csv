@@ -23,3 +23,4 @@ Potato_Seed,Material,감자씨앗,씨앗,TRUE,99,Seed,TRUE,None,0,0
 Potato,Consumable,감자,음식,TRUE,99,food,TRUE,None,0,0
 Desk,Furniture,책상,가구,TRUE,99,Desk,FALSE,None,0,0
 Hut_Blueprint,Blueprint,움집 설계도,건축 도면,TRUE,99,Blueprint,FALSE,None,0,0
+Boat,Furniture,보트,섬 사이를 건너는 배. 물 위에만 띄울 수 있다,FALSE,1,Furniture,FALSE,None,0,0

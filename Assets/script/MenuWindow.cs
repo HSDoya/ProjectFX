@@ -110,6 +110,33 @@ public class MenuWindow : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 라벨로 탭을 여닫는다. 전용 단축키(M = Map)가 쓰는 길이다.
+    ///
+    /// 인덱스가 아니라 라벨로 찾는 이유: 탭은 제너레이터가 끝에 덧붙이므로 순서가 고정이
+    /// 아니다. 숫자를 박아두면 탭을 하나 더 넣는 순간 엉뚱한 탭이 열린다.
+    ///
+    /// 창이 닫혀 있어도 열면서 그 탭으로 간다(SelectTab이 IsOpen을 직접 세운다).
+    /// 이미 그 탭을 보고 있으면 닫는다 - 같은 키로 열고 닫는 편이 자연스럽다.
+    /// </summary>
+    /// <returns>그런 라벨의 탭이 있었는지. 없으면 아무 일도 하지 않는다.</returns>
+    public bool ToggleTab(string label)
+    {
+        if (string.IsNullOrEmpty(label)) return false;
+
+        int index = tabs.FindIndex(t => t != null && t.label == label);
+        if (index < 0) return false;
+
+        if (IsOpen && CurrentTab == index)
+        {
+            Close();
+            return true;
+        }
+
+        SelectTab(index);
+        return true;
+    }
+
     public void SelectTab(int index)
     {
         if (index < 0 || index >= tabs.Count) return;
