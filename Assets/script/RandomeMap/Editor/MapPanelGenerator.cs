@@ -22,6 +22,7 @@ public static class MapPanelGenerator
     private static readonly Color DimColor = new Color(0.05f, 0.05f, 0.06f, 0.94f);
     private static readonly Color BoxColor = new Color(0.2f, 0.2f, 0.23f);
     private static readonly Color BuyColor = new Color(0.3f, 0.45f, 0.55f);
+    private static readonly Color GuideColor = new Color(0.42f, 0.38f, 0.22f);
     private static readonly Color SideColor = new Color(0.21f, 0.21f, 0.24f);
 
     // 콘텐츠 영역은 1360 x 758(창 1360x810 - 탭바 52)이다.
@@ -177,6 +178,13 @@ public static class MapPanelGenerator
         buy.interactable = false;
         ui.buyButton = buy;
         ui.buyButtonLabel = buy.GetComponentInChildren<TextMeshProUGUI>();
+
+        // 길 안내. 사는 것과 가는 것은 다른 일이라 버튼을 나눈다 —
+        // 이미 산 섬으로 가는 길을 다시 보고 싶은 경우가 더 잦다.
+        var guide = MakeButton(side, "Guide", GuideColor, 200);
+        guide.interactable = false;
+        ui.guideButton = guide;
+        ui.guideButtonLabel = guide.GetComponentInChildren<TextMeshProUGUI>();
 
         var legend = EditorUIBuilder.CreateChildText("Legend", side,
             "Green = owned\nOlive = for sale\nDark = not reachable yet\nRed dot = you", 14,

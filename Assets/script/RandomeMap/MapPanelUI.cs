@@ -39,6 +39,10 @@ public class MapPanelUI : MonoBehaviour
     public Button buyButton;
     public TextMeshProUGUI buyButtonLabel;
 
+    [Tooltip("선택한 섬으로 길 안내를 켜는 버튼. 없으면 안내 기능만 빠지고 나머지는 그대로 동작한다.")]
+    public Button guideButton;
+    public TextMeshProUGUI guideButtonLabel;
+
     [Header("표식")]
     [Tooltip("지도 위 플레이어 위치 점. mapImage의 자식이어야 한다.")]
     public RectTransform playerMarker;
@@ -81,6 +85,7 @@ public class MapPanelUI : MonoBehaviour
     private void Awake()
     {
         if (buyButton != null) buyButton.onClick.AddListener(OnBuyClicked);
+        if (guideButton != null) guideButton.onClick.AddListener(OnGuideClicked);
         if (confirmYesButton != null) confirmYesButton.onClick.AddListener(OnConfirmYes);
         if (confirmNoButton != null) confirmNoButton.onClick.AddListener(CloseConfirm);
 
@@ -323,6 +328,8 @@ public class MapPanelUI : MonoBehaviour
             if (selectionBodyText != null) selectionBodyText.text = "Click the map.";
             if (buyButton != null) buyButton.interactable = false;
             if (buyButtonLabel != null) buyButtonLabel.text = "Buy";
+            if (guideButton != null) guideButton.interactable = false;
+            if (guideButtonLabel != null) guideButtonLabel.text = "Guide";
             return;
         }
 
@@ -341,6 +348,44 @@ public class MapPanelUI : MonoBehaviour
         if (buyButton != null) buyButton.interactable = state == ChunkState.Purchasable;
         if (buyButtonLabel != null)
             buyButtonLabel.text = state == ChunkState.Purchasable ? "Buy  " + CostLabel() : "Buy";
+
+        // 아직 모르는 구역은 안내하지 않는다. 가본 적도 살 수도 없는 곳을 가리키면
+        // 화살표가 "저기 뭔가 있다"는 정보를 공짜로 흘린다.
+        if (guideButton != null) guideButton.interactable = known;
+        if (guideButtonLabel != null) guideButtonLabel.text = IsGuidingSelected() ? "Stop" : "Guide";
+    }
+
+    /// <summary>지금 안내 중인 목표가 선택한 섬인지. 버튼 글자를 Guide/Stop으로 바꾸는 데 쓴다.</summary>
+    private bool IsGuidingSelected()
+    {
+        if (!hasSelection || !NavigationTarget.HasTarget || manager == null) return false;
+        if (!manager.TryGetLandingSpot(selected, out Vector3 spot)) return false;
+
+        return ((Vector2)spot - NavigationTarget.Position).sqrMagnitude < 0.01f;
+    }
+
+    /// <summary>
+    /// 선택한 섬으로 길 안내를 켜거나 끈다.
+    ///
+    /// 목표는 구역 중심이 아니라 해안의 상륙 지점이다. 중심을 가리키면 200칸짜리 섬
+    /// 한가운데를 가리키게 되고, 보트는 해안에서 멈추므로 화살표가 영영 안 꺼진다.
+    /// </summary>
+    private void OnGuideClicked()
+    {
+        if (!hasSelection || manager == null) return;
+
+        if (!manager.TryGetLandingSpot(selected, out Vector3 spot))
+        {
+            SetStatus("No landing spot found.");
+            return;
+        }
+
+        string name = manager.GetProfileName(selected);
+        if (string.IsNullOrEmpty(name)) name = $"({selected.x}, {selected.y})";
+
+        bool on = NavigationTarget.Toggle(spot, name);
+        SetStatus(on ? $"Guiding to {name}." : "Guide off.");
+        UpdateSelectionPanel();
     }
 
     private string StateLabel(ChunkState state)
