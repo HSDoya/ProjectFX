@@ -9,7 +9,7 @@ using TMPro;
 // 프리팹을 그대로 꾸미면 되고, 이 툴은 "동작하는 뼈대"만 만든다.
 public static class BuildingSiteUIGenerator
 {
-    private const string PrefabFolder = "Assets/script/Prefabs";
+    private const string PrefabFolder = "Assets/script/Building/Prefabs";
     private const string PanelPrefabPath = PrefabFolder + "/BuildingSitePanel.prefab";
 
     // 제작창은 어두운 패널 + 밝은 글씨지만, 재료 한 줄(IngredientRowUI)의 글자색은 어두운 색이다.
