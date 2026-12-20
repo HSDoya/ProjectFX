@@ -643,6 +643,10 @@ public class PlayerMove : MonoBehaviour
     {
         if (amount <= 0 || isDead) return;
 
+        // 스킬의 경험치 배율. 올려주는 스킬이 없으면 1배라 그대로 지나간다.
+        // 0이 되어 경험치가 영영 안 쌓이는 일이 없도록 최소 1은 남긴다.
+        amount = Mathf.Max(1, Mathf.RoundToInt(amount * SkillEffects.ExpMultiplier));
+
         currentExp += amount;
 
         int gainedLevels = 0;

@@ -16,7 +16,10 @@ MonoBehaviour:
   displayName: "\uB18D\uC0AC \uB9C8\uC2A4\uD130\uB9AC"
   description: "\uD14C\uC2A4\uD2B8\uC6A9 \uB18D\uC0AC \uC2DC\uC791 \uC2A4\uD0AC"
   category: 2
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 0598f1bb2d844c5ffe90a8a851de61c9, type: 3}
   gridX: 1
   gridY: 3
   unlockedByDefault: 1
+  effectType: 0
+  effectValue: 0
+  bonusStat: 0

@@ -93,7 +93,9 @@ public class landtiles : MonoBehaviour
         while (farmTiles.TryGetValue(tilePosition, out var state) && state.crop != null
                && state.stageIndex < state.crop.growStages.Length - 1)
         {
-            yield return new WaitForSeconds(state.crop.growTimePerStage);
+            // 스킬이 성장 속도를 올려주면 그만큼 기다리는 시간이 짧아진다.
+            // 배율로 나누므로 스킬이 없으면(1배) 원래 시간 그대로다.
+            yield return new WaitForSeconds(state.crop.growTimePerStage / SkillEffects.CropGrowthMultiplier);
 
             // 성장 도중에 플레이어가 밭을 갈아엎었거나, 이미 마지막 단계까지 자란 뒤인지 안전 검사
             // (stageIndex 상한까지 다시 확인하는 건 위 isGrowing 가드를 뚫는 예외 상황에 대비한 안전장치)
@@ -127,7 +129,9 @@ public class landtiles : MonoBehaviour
 
         if (Inventory.instance != null)
         {
-            Inventory.instance.AddItem(new Item(crop.harvestItemData, crop.harvestYield));
+            // 스킬 보너스를 더한다. 작물 자체 수확량이 0 이하로 설정돼 있어도 최소 1개는 준다.
+            int yield = Mathf.Max(1, crop.harvestYield + SkillEffects.CropYieldBonus);
+            Inventory.instance.AddItem(new Item(crop.harvestItemData, yield));
         }
         GameLog.Log($"{crop.cropID}을(를) 수확했습니다!");
 

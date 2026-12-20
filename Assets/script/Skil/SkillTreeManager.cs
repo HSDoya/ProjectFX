@@ -29,6 +29,11 @@ public class SkillTreeManager : MonoBehaviour
     // PlayerStats는 이 값을 통보받아 계산에만 쓴다(SetSkillBonuses).
     private int[] grantedBonus;
 
+    // 스탯이 아닌 효과의 합계. grantedBonus와 같은 자리에서 0으로 돌리고 같은 자리에서 밀어낸다.
+    private float expPercent;
+    private float cropGrowthPercent;
+    private float cropYieldBonus;
+
     // 세이브에서 읽었지만 아직 트리가 만들어지지 않아 적용하지 못한 해금 목록.
     // 트리는 패널을 처음 열 때 생성되므로, 한 번도 열지 않은 상태에서 불러오면 여기 담아뒀다가
     // 생성 직후에 적용한다.
@@ -188,8 +193,8 @@ public class SkillTreeManager : MonoBehaviour
         {
             ApplyBonus(node.Data);
 
-            string effect = node.Data.HasBonus
-                ? $"  ({node.Data.bonusStat} +{node.Data.bonusAmount})"
+            string effect = node.Data.HasEffect
+                ? $"  ({DescribeEffect(node.Data)})"
                 : string.Empty;
             GameLog.Log($"[SkillTree] '{node.Data.displayName}' 스킬 언락됨{effect}");
         }
@@ -236,6 +241,9 @@ public class SkillTreeManager : MonoBehaviour
             if (node != null) node.SetState(NodeState.Locked);
 
         grantedBonus = new int[StatCount];
+        expPercent = 0f;
+        cropGrowthPercent = 0f;
+        cropYieldBonus = 0f;
 
         // 기본 해금은 세이브 내용과 무관하게 항상 열려 있어야 한다.
         if (skillDatabase != null)
@@ -280,25 +288,63 @@ public class SkillTreeManager : MonoBehaviour
         return null;
     }
 
-    // 해금된 스킬 하나의 보너스를 합계에 더하고 PlayerStats에 통보한다.
+    // 해금된 스킬 하나의 효과를 합계에 더하고 밖으로 통보한다.
     private void ApplyBonus(SkillData data)
     {
-        if (data == null || !data.HasBonus) return;
+        if (data == null || !data.HasEffect) return;
 
         if (grantedBonus == null) grantedBonus = new int[StatCount];
 
-        int i = (int)data.bonusStat;
-        if (i < 0 || i >= grantedBonus.Length) return;
+        switch (data.effectType)
+        {
+            case SkillEffectType.StatBonus:
+                int i = (int)data.bonusStat;
+                if (i < 0 || i >= grantedBonus.Length) return;
+                grantedBonus[i] += Mathf.RoundToInt(data.effectValue);
+                break;
 
-        grantedBonus[i] += data.bonusAmount;
+            case SkillEffectType.ExpGainPercent:
+                expPercent += data.effectValue;
+                break;
+
+            case SkillEffectType.CropGrowthPercent:
+                cropGrowthPercent += data.effectValue;
+                break;
+
+            case SkillEffectType.CropYieldBonus:
+                cropYieldBonus += data.effectValue;
+                break;
+
+            default:
+                return;   // None - 더할 것이 없다
+        }
+
         PushSkillBonuses();
     }
 
-    // 합계를 통째로 넘긴다. PlayerStats 쪽이 덮어쓰기라 중복 호출이 안전하다.
+    /// <summary>
+    /// 합계를 통째로 넘긴다. 더하기가 아니라 덮어쓰기라 중복 호출이 안전하고,
+    /// 불러오기에서 0부터 다시 셀 때도 남은 값이 생기지 않는다.
+    /// </summary>
     private void PushSkillBonuses()
     {
         var stats = Stats;
         if (stats != null) stats.SetSkillBonuses(grantedBonus);
+
+        SkillEffects.Set(expPercent, cropGrowthPercent, Mathf.RoundToInt(cropYieldBonus));
+    }
+
+    /// <summary>로그에 띄울 효과 설명.</summary>
+    private static string DescribeEffect(SkillData data)
+    {
+        switch (data.effectType)
+        {
+            case SkillEffectType.StatBonus:         return $"{data.bonusStat} +{data.effectValue:0.##}";
+            case SkillEffectType.ExpGainPercent:    return $"경험치 +{data.effectValue:0.##}%";
+            case SkillEffectType.CropGrowthPercent: return $"작물 성장 +{data.effectValue:0.##}%";
+            case SkillEffectType.CropYieldBonus:    return $"수확량 +{data.effectValue:0.##}";
+            default:                                return string.Empty;
+        }
     }
 
     // 상하좌우 인접 노드 활성화 로직

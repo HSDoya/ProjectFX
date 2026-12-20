@@ -1,0 +1,21 @@
+﻿skillID,Name,Description,category,gridX,gridY,unlockedByDefault,effectType,bonusStat,effectValue
+Combat_01,공격력 증가 I,테스트용 전투 스킬,Combat,2,0,FALSE,StatBonus,STR,0
+Combat_02,공격력 증가 II,테스트용 전투 스킬,Combat,2,1,FALSE,StatBonus,STR,0
+Combat_03,치명타 확률 증가,테스트용 전투 스킬,Combat,3,1,FALSE,None,,0
+Combat_04,방어 관통력 증가,테스트용 전투 스킬,Combat,3,2,FALSE,None,,0
+Combat_05,전투 마스터리,테스트용 전투 시작 스킬,Combat,2,2,TRUE,None,,0
+Dev_01,제작 슬롯 확장 I,테스트용 발전 스킬,Development,3,3,FALSE,None,,0
+Dev_02,제작 슬롯 확장 II,테스트용 발전 스킬,Development,2,4,FALSE,None,,0
+Dev_03,장비 강화 해금,테스트용 발전 스킬,Development,3,4,FALSE,None,,0
+Dev_04,테크트리 해금 I,테스트용 발전 스킬,Development,2,5,FALSE,None,,0
+Dev_05,발전 마스터리,테스트용 발전 시작 스킬,Development,2,3,TRUE,None,,0
+Exp_01,경험치 습득 증가 I,테스트용 경험치 스킬,Experience,1,0,FALSE,ExpGainPercent,,0
+Exp_02,경험치 습득 증가 II,테스트용 경험치 스킬,Experience,0,1,FALSE,ExpGainPercent,,0
+Exp_03,경험치 습득 증가 III,테스트용 경험치 스킬,Experience,1,1,FALSE,ExpGainPercent,,0
+Exp_04,경험치 습득 증가 IV,테스트용 경험치 스킬,Experience,0,2,FALSE,ExpGainPercent,,0
+Exp_05,경험치 마스터리,테스트용 경험치 시작 스킬,Experience,1,2,TRUE,None,,0
+Farm_01,작물 성장 속도 증가,테스트용 농사 스킬,Farming,0,3,FALSE,CropGrowthPercent,,0
+Farm_02,작물 수확량 증가,테스트용 농사 스킬,Farming,0,4,FALSE,CropYieldBonus,,0
+Farm_03,농기구 내구도 증가,테스트용 농사 스킬,Farming,1,4,FALSE,None,,0
+Farm_04,물뿌리개 범위 증가,테스트용 농사 스킬,Farming,1,5,FALSE,None,,0
+Farm_05,농사 마스터리,테스트용 농사 시작 스킬,Farming,1,3,TRUE,None,,0
